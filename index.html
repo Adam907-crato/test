@@ -41,7 +41,6 @@
       <button class="btn" onclick="showAuth('login')">دخول</button>
     </div>
 
-    <!-- حاسبة الربح -->
     <div class="invoice">
       <div class="invoice-head">فاتورة حساب الربح</div>
       <label>سعر البيع <input id="calcPrice" type="number" value="500" min="0"></label>
@@ -91,7 +90,6 @@
       <button id="tabSignup" class="tab" onclick="switchTab('signup')">حساب جديد</button>
     </div>
 
-    <!-- دخول -->
     <form id="loginForm" class="form">
       <label>الإيميل <input id="loginEmail" type="email" required></label>
       <label>كلمة المرور <input id="loginPass" type="password" required></label>
@@ -99,7 +97,6 @@
       <a href="#" onclick="forgotPass();return false;">نسيت كلمة المرور؟</a>
     </form>
 
-    <!-- تسجيل -->
     <form id="signupForm" class="form hidden">
       <label>الاسم <input id="suName" required></label>
       <label>رقم الموبايل <input id="suPhone" inputmode="numeric" placeholder="01012345678" required></label>
@@ -147,19 +144,8 @@
   </div>
 </div>
 
-<!-- لوحة التحكم (مبدئية) -->
-<div id="dashboard" class="hidden">
-  <h1>أهلاً بيك في محاسب 🎉</h1>
-  <div class="card">
-    <h3>ابدأ من هنا</h3>
-    <ul>
-      <li>ضيف منتجاتك وتكاليفها</li>
-      <li>سجّل أول أوردر</li>
-      <li>شوف صافي ربحك</li>
-    </ul>
-    <button class="btn" onclick="logout()">خروج</button>
-  </div>
-</div>
+<!-- لوحة التحكم -->
+<div id="dashboard" class="hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>

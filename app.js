@@ -191,7 +191,7 @@ async function deleteRecord(kind, id){
 }
 
 /* ========================================================
-   محرك حساب الربح (نفس قواعد الملف بالظبط)
+   محرك حساب الربح
    ======================================================== */
 function defaultFees(){
   return [
@@ -240,13 +240,6 @@ const STATUS_FINANCIAL = {
 };
 const ORDER_STATUSES = Object.keys(STATUS_FINANCIAL);
 
-/**
- * حساب ربح الأوردر حسب القواعد:
- * - الإجمالي = مجموع(السعر×الكمية) − خصم العميل
- * - الربح = الإيراد − التكلفة − الأساسي − الصندوق − المشروط − المعلق − فرق الشحن
- * - ملغي: 0
- * - مرتجع: خسارة = شحن + رسوم مرتجع (100 ج)
- */
 function calcOrderProfit(order){
   const status = order.status || 'تحت المراجعة';
   const fin = STATUS_FINANCIAL[status] || 'prep';
@@ -256,13 +249,11 @@ function calcOrderProfit(order){
   const shippingDiff = (+order.shippingDiff || 0);
   const items = order.items || [];
 
-  // ملغي: لا ربح ولا خسارة
   if (fin === 'cancelled') {
     return { revenue:0, cost:0, fees:0, held:0, returnsFund:0, conditional:0,
              profit:0, receivable:0, fin };
   }
 
-  // مرتجع: خسارة الشحن + رسوم المرتجع
   if (fin === 'returned') {
     const returnFee = 100;
     const loss = shipping + returnFee;
@@ -280,7 +271,6 @@ function calcOrderProfit(order){
     revenueRaw += price * qty;
     cost += unitCost * qty;
 
-    // threshold الشرط على إجمالي الأوردر (بعد الخصم)
     const orderTotal = revenueRaw - discount;
     const f = calcFees(it.fees, qty, orderTotal);
     basic += f.basic;
@@ -363,7 +353,7 @@ function renderProducts(sec){
       <h2>المنتجات</h2>
       <button class="btn primary" onclick="openProductForm()">+ منتج جديد</button>
     </div>
-    <div class="help-line">كل منتج له سعر بيع وتكلفة وبنود تكلفة. البنود الافتراضية من الملف.</div>
+    <div class="help-line">كل منتج له سعر بيع وتكلفة وبنود تكلفة.</div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -509,7 +499,7 @@ function renderOrders(sec){
       <h2>الأوردرات</h2>
       <button class="btn primary" onclick="openOrderForm()">+ أوردر جديد</button>
     </div>
-    <div class="help-line">الربح حسب الحالة: ملغي = 0، مرتجع = خسارة شحن + 100 ج رسوم. الأوردر باحتفظ بنسخة من السعر والتكلفة وقت التسجيل.</div>
+    <div class="help-line">الربح حسب الحالة: ملغي = 0، مرتجع = خسارة شحن + 100 ج رسوم.</div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -612,7 +602,6 @@ function openOrderForm(ord){
     </div>`;
   document.body.appendChild(modal);
 
-  // عند تغيير المنتج، السعر الافتراضي يتحدث تلقائيًا
   modal.querySelectorAll('.it-prod').forEach(sel => {
     sel.onchange = () => {
       const p = state.products.find(x => x.id === sel.value);
@@ -633,8 +622,8 @@ function openOrderForm(ord){
         name: p.name || '',
         qty,
         price,
-        unitCost: +p.cost || 0,        // نسخة من التكلفة وقت التسجيل
-        fees: p.fees || defaultFees()   // نسخة من البنود وقت التسجيل
+        unitCost: +p.cost || 0,
+        fees: p.fees || defaultFees()
       };
     });
     const total = items.reduce((s,it)=>s + it.price*it.qty, 0) - (+document.getElementById('ofDisc').value||0);
@@ -660,7 +649,6 @@ function openOrderForm(ord){
       if (idx >= 0) state.orders[idx] = saved; else state.orders.push(saved);
       modal.remove();
       renderOrders(document.getElementById('sec'));
-      // تحديث ربح اليوم في الهيدر
       const today = todayStr();
       const todayProfit = state.orders
         .filter(x => x.status === 'تم التوصيل' && (x.createdAt||'').slice(0,10) === today)
@@ -682,12 +670,11 @@ async function delOrder(id){
   renderOrders(document.getElementById('sec'));
 }
 
-/* ===== اختبارات حساب الربح (في الكونسول) ===== */
+/* ===== اختبارات حساب الربح ===== */
 function runProfitTests(){
   const results = [];
   const fees = [{ name:'بند أساسي', value:50, method:'per_item', type:'basic' }];
 
-  // 1) بيع 500، تكلفة 200، بند أساسي 50 → متسلم = ربح 250
   const o1 = {
     status:'تم التوصيل',
     items:[{ qty:1, price:500, unitCost:200, fees }],
@@ -695,11 +682,9 @@ function runProfitTests(){
   };
   results.push(['متسلم = 250', calcOrderProfit(o1).profit === 250, calcOrderProfit(o1).profit]);
 
-  // 2) نفس الأوردر ملغي = 0
   const o2 = { ...o1, status:'تم الإلغاء' };
   results.push(['ملغي = 0', calcOrderProfit(o2).profit === 0, calcOrderProfit(o2).profit]);
 
-  // 3) مرتجع بشحن 60 = خسارة 60 + رسوم 100 = -160
   const o3 = { ...o1, status:'تم الإرجاع', shipping:60 };
   results.push(['مرتجع = -160', calcOrderProfit(o3).profit === -160, calcOrderProfit(o3).profit]);
 
