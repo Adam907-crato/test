@@ -1,4 +1,4 @@
 window.MOHASEB_CONFIG = {
-  SUPABASE_URL: "https://kvadlfglgvolszsetcio.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_ztZ-8vh9-LAxqry5m49y7Q_XM5zga0d"
+  SUPABASE_URL: "https://qdfhawvviywzpsqugaco.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_iY8IMyv9LAuH__firX6KdA__JRE79z1"
 };
