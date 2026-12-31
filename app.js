@@ -1,13 +1,9 @@
-/* ========================================================
-   محاسب — mohaseb | app.js (المرحلة 1 + 2)
-   ======================================================== */
 const { createClient } = supabase;
 const sb = createClient(
   window.MOHASEB_CONFIG.SUPABASE_URL,
   window.MOHASEB_CONFIG.SUPABASE_ANON_KEY
 );
 
-/* ===== Splash ===== */
 window.addEventListener('load', () => {
   setTimeout(() => {
     document.getElementById('splash').classList.add('hidden');
@@ -16,7 +12,6 @@ window.addEventListener('load', () => {
   }, 800);
 });
 
-/* ===== Theme ===== */
 const themeBtn = document.getElementById('themeBtn');
 themeBtn.onclick = () => {
   document.body.classList.toggle('light');
@@ -28,7 +23,6 @@ if (localStorage.getItem('mohaseb_theme') === 'light') {
   themeBtn.textContent = '☀️';
 }
 
-/* ===== Calculator (Landing) ===== */
 ['calcPrice','calcCost','calcFees','calcShip'].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener('input', calc);
@@ -42,7 +36,6 @@ function calc(){
 }
 calc();
 
-/* ===== Auth UI ===== */
 function showAuth(mode){
   document.getElementById('authScreen').classList.remove('hidden');
   switchTab(mode);
@@ -104,10 +97,8 @@ async function forgotPass(){
   alert(error ? error.message : 'اتبعتلك رابط على الإيميل ✅');
 }
 
-/* ===== State ===== */
 let state = { user:null, profile:null, products:[], orders:[], settings:{} };
 
-/* ===== Session / Routing ===== */
 async function checkSession(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { showLanding(); return; }
@@ -164,7 +155,6 @@ async function logout(){
   showLanding();
 }
 
-/* ===== Data Layer (records table) ===== */
 async function loadData(){
   const { data, error } = await sb.from('records').select('*').eq('user_id', state.user.id);
   if (error) { console.error(error); return; }
@@ -190,9 +180,6 @@ async function deleteRecord(kind, id){
     .eq('user_id', state.user.id).eq('kind', kind).eq('id', id);
 }
 
-/* ========================================================
-   محرك حساب الربح
-   ======================================================== */
 function defaultFees(){
   return [
     { name:'تكت', value:15, method:'per_item', type:'basic' },
@@ -286,7 +273,6 @@ function calcOrderProfit(order){
   return { revenue, cost, fees:basic, held, returnsFund, conditional, profit, receivable, fin };
 }
 
-/* ===== Dashboard ===== */
 function renderDashboard(){
   const dash = document.getElementById('dashboard');
   dash.innerHTML = `
@@ -346,7 +332,6 @@ function renderHome(sec){
   if (tp) tp.innerHTML = `ربح النهارده: <b>${todayProfit.toFixed(0)} ج</b>`;
 }
 
-/* ===== Products ===== */
 function renderProducts(sec){
   sec.innerHTML = `
     <div class="page-head">
@@ -492,7 +477,6 @@ async function delProduct(id){
   renderProducts(document.getElementById('sec'));
 }
 
-/* ===== Orders ===== */
 function renderOrders(sec){
   sec.innerHTML = `
     <div class="page-head">
@@ -670,7 +654,6 @@ async function delOrder(id){
   renderOrders(document.getElementById('sec'));
 }
 
-/* ===== اختبارات حساب الربح ===== */
 function runProfitTests(){
   const results = [];
   const fees = [{ name:'بند أساسي', value:50, method:'per_item', type:'basic' }];
@@ -693,7 +676,6 @@ function runProfitTests(){
 }
 window.runProfitTests = runProfitTests;
 
-/* ===== Boot ===== */
 async function boot(){
   await checkSession();
   sb.auth.onAuthStateChange(() => checkSession());
