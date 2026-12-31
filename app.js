@@ -1,10 +1,7 @@
 const { createClient } = supabase;
-const sb = createClient(
-  window.MOHASEB_CONFIG.SUPABASE_URL,
-  window.MOHASEB_CONFIG.SUPABASE_ANON_KEY
-);
+const sb = createClient(window.MOHASEB_CONFIG.SUPABASE_URL, window.MOHASEB_CONFIG.SUPABASE_ANON_KEY);
 
-// splash
+/* ===== Splash ===== */
 window.addEventListener('load', () => {
   setTimeout(() => {
     document.getElementById('splash').classList.add('hidden');
@@ -13,7 +10,7 @@ window.addEventListener('load', () => {
   }, 900);
 });
 
-// theme
+/* ===== Theme ===== */
 const themeBtn = document.getElementById('themeBtn');
 themeBtn.onclick = () => {
   document.body.classList.toggle('light');
@@ -21,123 +18,98 @@ themeBtn.onclick = () => {
   localStorage.setItem('mohaseb_theme', document.body.classList.contains('light') ? 'light' : 'dark');
 };
 if (localStorage.getItem('mohaseb_theme') === 'light') {
-  document.body.classList.add('light');
-  themeBtn.textContent = '☀️';
+  document.body.classList.add('light'); themeBtn.textContent = '☀️';
 }
 
-// calculator
-const calcInputs = ['calcPrice','calcCost','calcFees','calcShip'];
-calcInputs.forEach(id => document.getElementById(id).addEventListener('input', calc));
+/* ===== Calculator (landing) ===== */
+['calcPrice','calcCost','calcFees','calcShip'].forEach(id =>
+  document.getElementById(id).addEventListener('input', calc));
 function calc(){
-  const p = +document.getElementById('calcPrice').value || 0;
-  const c = +document.getElementById('calcCost').value || 0;
-  const f = +document.getElementById('calcFees').value || 0;
-  const s = +document.getElementById('calcShip').value || 0;
-  document.getElementById('calcResult').textContent = (p - c - f - s) + ' ج';
+  const p = +calcPrice.value || 0, c = +calcCost.value || 0,
+        f = +calcFees.value || 0, s = +calcShip.value || 0;
+  calcResult.textContent = (p - c - f - s) + ' ج';
 }
 calc();
 
-// auth modals
+/* ===== Auth UI ===== */
 function showAuth(mode){
-  document.getElementById('authScreen').classList.remove('hidden');
+  authScreen.classList.remove('hidden');
   switchTab(mode);
 }
-function closeAuth(){ document.getElementById('authScreen').classList.add('hidden'); }
+function closeAuth(){ authScreen.classList.add('hidden'); }
 function switchTab(mode){
-  document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
-  document.getElementById('signupForm').classList.toggle('hidden', mode !== 'signup');
-  document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
-  document.getElementById('tabSignup').classList.toggle('active', mode === 'signup');
-  document.getElementById('authMsg').textContent = '';
+  loginForm.classList.toggle('hidden', mode !== 'login');
+  signupForm.classList.toggle('hidden', mode !== 'signup');
+  tabLogin.classList.toggle('active', mode === 'login');
+  tabSignup.classList.toggle('active', mode === 'signup');
+  authMsg.textContent = '';
 }
 function authMsg(t, ok=false){
   const el = document.getElementById('authMsg');
-  el.textContent = t;
-  el.className = 'msg' + (ok ? ' ok' : '');
+  el.textContent = t; el.className = 'msg' + (ok ? ' ok' : '');
 }
 
-// signup
-document.getElementById('signupForm').onsubmit = async (e) => {
+signupForm.onsubmit = async (e) => {
   e.preventDefault();
-  const name = suName.value.trim();
   const phone = suPhone.value.trim();
-  const field = suField.value;
-  const email = suEmail.value.trim();
-  const pass = suPass.value;
-  const pass2 = suPass2.value;
-
-  if (!/^01[0125][0-9]{8}$/.test(phone)) return authMsg('رقم الموبايل لازم يبدأ بـ 010/011/012/015 ويكون 11 رقم');
-  if (pass.length < 8) return authMsg('كلمة المرور 8 حروف على الأقل');
-  if (pass !== pass2) return authMsg('كلمتا المرور مش متطابقتين');
-
-  const { data, error } = await sb.auth.signUp({
-    email, password: pass,
-    options: { data: { name, phone, field } }
+  if (!/^01[0125][0-9]{8}$/.test(phone)) return authMsg('رقم الموبايل لازم 11 رقم ويبدأ بـ 010/011/012/015');
+  if (suPass.value.length < 8) return authMsg('كلمة المرور 8 حروف على الأقل');
+  if (suPass.value !== suPass2.value) return authMsg('كلمتا المرور مش متطابقتين');
+  const { error } = await sb.auth.signUp({
+    email: suEmail.value.trim(), password: suPass.value,
+    options: { data: { name: suName.value.trim(), phone, field: suField.value } }
   });
   if (error) return authMsg(error.message);
   authMsg('تم إنشاء الحساب ✅ افتح إيميلك لتفعيل الحساب', true);
 };
 
-// login
-document.getElementById('loginForm').onsubmit = async (e) => {
+loginForm.onsubmit = async (e) => {
   e.preventDefault();
   const { error } = await sb.auth.signInWithPassword({
-    email: loginEmail.value.trim(),
-    password: loginPass.value
+    email: loginEmail.value.trim(), password: loginPass.value
   });
   if (error) return authMsg(error.message);
-  authMsg('تم الدخول ✅', true);
-  closeAuth();
-  checkSession();
+  closeAuth(); checkSession();
 };
 
-// forgot
 async function forgotPass(){
-  const email = prompt('اكتب إيميلك وهنبعتلك رابط تغيير كلمة المرور:');
+  const email = prompt('اكتب إيميلك:');
   if (!email) return;
   const { error } = await sb.auth.resetPasswordForEmail(email);
-  if (error) return alert(error.message);
-  alert('اتبعتلك رابط على الإيميل ✅');
+  alert(error ? error.message : 'اتبعتلك رابط على الإيميل ✅');
 }
 
-// session
+/* ===== Session / Routing ===== */
+let state = { user:null, profile:null, products:[], orders:[], settings:{} };
+
 async function checkSession(){
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) {
-    const { data: profile } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
-    if (!profile || !profile.onboarded) {
-      showOnboard();
-    } else {
-      showDashboard();
-    }
-  } else {
-    showLanding();
-  }
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session) { showLanding(); return; }
+  state.user = session.user;
+  const { data: profile } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  state.profile = profile;
+  if (!profile || !profile.onboarded) { showOnboard(); return; }
+  await loadData();
+  showDashboard();
 }
+
 function showLanding(){
-  document.getElementById('landing').classList.remove('hidden');
-  document.getElementById('onboard').classList.add('hidden');
-  document.getElementById('dashboard').classList.add('hidden');
+  landing.classList.remove('hidden'); onboard.classList.add('hidden'); dashboard.classList.add('hidden');
 }
 function showOnboard(){
-  document.getElementById('landing').classList.add('hidden');
-  document.getElementById('onboard').classList.remove('hidden');
-  document.getElementById('dashboard').classList.add('hidden');
+  landing.classList.add('hidden'); onboard.classList.remove('hidden'); dashboard.classList.add('hidden');
 }
 function showDashboard(){
-  document.getElementById('landing').classList.add('hidden');
-  document.getElementById('onboard').classList.add('hidden');
-  document.getElementById('dashboard').classList.remove('hidden');
+  landing.classList.add('hidden'); onboard.classList.add('hidden'); dashboard.classList.remove('hidden');
+  renderDashboard();
 }
 
-// onboard save
-document.getElementById('onboardForm').onsubmit = async (e) => {
+onboardForm.onsubmit = async (e) => {
   e.preventDefault();
-  const { data: { session } } = await sb.auth.getSession();
   const { error } = await sb.from('profiles').upsert({
-    id: session.user.id,
-    name: session.user.user_metadata?.name || '',
-    phone: session.user.user_metadata?.phone || '',
+    id: state.user.id,
+    name: state.user.user_metadata?.name || '',
+    phone: state.user.user_metadata?.phone || '',
     field: obField.value,
     business_name: obName.value,
     sell_where: obWhere.value,
@@ -146,16 +118,418 @@ document.getElementById('onboardForm').onsubmit = async (e) => {
     onboarded: true
   });
   if (error) return alert(error.message);
-  showDashboard();
+  state.profile = { ...(state.profile||{}), field: obField.value, onboarded:true };
+  await loadData(); showDashboard();
 };
 
-async function logout(){
-  await sb.auth.signOut();
-  showLanding();
+async function logout(){ await sb.auth.signOut(); state = { user:null, profile:null, products:[], orders:[], settings:{} }; showLanding(); }
+
+/* ===== Data layer (records table) ===== */
+async function loadData(){
+  const { data, error } = await sb.from('records').select('*').eq('user_id', state.user.id);
+  if (error) { console.error(error); return; }
+  state.products = data.filter(r => r.kind === 'product').map(r => ({ id:r.id, ...r.data }));
+  state.orders   = data.filter(r => r.kind === 'order').map(r => ({ id:r.id, ...r.data }));
+  const st = data.find(r => r.kind === 'settings');
+  state.settings = st ? st.data : {};
 }
 
-// boot
-async function boot(){
-  await checkSession();
-  sb.auth.onAuthStateChange(() => checkSession());
+async function saveRecord(kind, obj){
+  const id = obj.id || (Date.now().toString(36) + Math.random().toString(36).slice(2,7));
+  obj.id = id;
+  const { error } = await sb.from('records').upsert({
+    user_id: state.user.id, kind, id, data: obj, updated_at: new Date().toISOString()
+  });
+  if (error) { alert('خطأ في الحفظ: ' + error.message); return null; }
+  return obj;
 }
+async function deleteRecord(kind, id){
+  await sb.from('records').delete().eq('user_id', state.user.id).eq('kind', kind).eq('id', id);
+}
+
+/* ===== Profit Engine ===== */
+function defaultFees(){
+  return [
+    { name:'تكت', value:15, method:'per_item', type:'basic' },
+    { name:'تغليف', value:60, method:'per_item', type:'basic' },
+    { name:'مطبوعات', value:10, method:'per_item', type:'basic' },
+    { name:'شحن مصنع', value:50, method:'per_item', type:'basic' },
+    { name:'مصد مخاطر', value:50, method:'per_item', type:'held' },
+    { name:'صندوق مرتجعات', value:50, method:'per_item', type:'returns_fund' },
+    { name:'شرط 2000 ج', value:30, method:'per_order', type:'conditional', threshold:2000 },
+    { name:'مصاريف أوردر', value:30, method:'per_order', type:'basic' }
+  ];
+}
+function calcFees(productFees, qty, orderTotal){
+  const fees = (productFees && productFees.length) ? productFees : defaultFees();
+  let basic = 0, held = 0, returnsFund = 0, conditional = 0;
+  fees.forEach(f => {
+    let amt = 0;
+    if (f.method === 'per_item') amt = (+f.value || 0) * qty;
+    else amt = (+f.value || 0);
+    if (f.type === 'basic') basic += amt;
+    else if (f.type === 'held') held += amt;
+    else if (f.type === 'returns_fund') returnsFund += amt;
+    else if (f.type === 'conditional') {
+      if (orderTotal >= (f.threshold || 2000)) conditional += amt;
+    } else if (f.type === 'tiered') {
+      // tiered: from f.from, every f.step add f.value
+      const from = f.from || 0, step = f.step || 1000;
+      if (orderTotal >= from) {
+        const times = 1 + Math.floor((orderTotal - from) / step);
+        basic += times * (+f.value || 0);
+      }
+    }
+  });
+  return { basic, held, returnsFund, conditional };
+}
+
+const STATUS_FINANCIAL = {
+  'تحت المراجعة':'prep', 'تم التأكيد':'prep', 'في انتظار الدفع':'prep',
+  'تم الدفع':'prep', 'فشل الدفع':'cancelled', 'قيد التجهيز':'prep',
+  'بانتظار الشحن':'shipping', 'قيد التوصيل':'delivery', 'تم التوصيل':'delivered',
+  'تم الإلغاء':'cancelled', 'مرتجع من الشحن':'returned', 'العميل طلب الإرجاع':'returned',
+  'جاري الإرجاع':'returned', 'تم الإرجاع':'returned', 'عدم الرد':'no_answer'
+};
+const ORDER_STATUSES = Object.keys(STATUS_FINANCIAL);
+
+function calcOrderProfit(order){
+  const status = order.status || 'تحت المراجعة';
+  const fin = STATUS_FINANCIAL[status] || 'prep';
+  const total = (+order.total || 0);
+  const discount = (+order.discount || 0);
+  const shipping = (+order.shipping || 0);
+  const deposit = (+order.deposit || 0);
+  const shippingDiff = (+order.shippingDiff || 0);
+  const items = order.items || [];
+
+  if (fin === 'cancelled') {
+    return { revenue:0, cost:0, fees:0, held:0, returnsFund:0, conditional:0, profit:0, receivable:0, fin };
+  }
+  if (fin === 'returned') {
+    const retFee = 100; // رسوم مرتجع
+    const loss = shipping + retFee;
+    return { revenue:0, cost:0, fees:0, held:0, returnsFund:0, conditional:0, profit:-loss, receivable:0, fin, note:'خسارة شحن ورسوم' };
+  }
+
+  let revenue = 0, cost = 0, basic = 0, held = 0, returnsFund = 0, conditional = 0;
+  items.forEach(it => {
+    const qty = +it.qty || 0;
+    const price = +it.price || 0;
+    const unitCost = +it.unitCost || 0;
+    revenue += price * qty;
+    cost += unitCost * qty;
+    const f = calcFees(it.fees, qty, total);
+    basic += f.basic; held += f.held; returnsFund += f.returnsFund; conditional += f.conditional;
+  });
+  const netRevenue = revenue - discount;
+  const profit = netRevenue - cost - basic - returnsFund - conditional - held - shippingDiff;
+  const receivable = total + (order.shipOnCustomer ? shipping : 0) - deposit;
+
+  return { revenue:netRevenue, cost, fees:basic, held, returnsFund, conditional, profit, receivable, fin };
+}
+
+/* ===== Dashboard ===== */
+function renderDashboard(){
+  dashboard.innerHTML = `
+    <div class="main-with-side">
+      <aside class="sidebar">
+        <a href="#" class="active" onclick="showSection('home');return false">🏠 الرئيسية</a>
+        <a href="#" onclick="showSection('products');return false">📦 المنتجات</a>
+        <a href="#" onclick="showSection('orders');return false">🧾 الأوردرات</a>
+        <a href="#" onclick="logout();return false">🚪 خروج</a>
+      </aside>
+      <div class="page" id="sec"></div>
+    </div>`;
+  showSection('home');
+}
+
+function showSection(name){
+  document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+  const sec = document.getElementById('sec');
+  if (name === 'home') renderHome(sec);
+  else if (name === 'products') renderProducts(sec);
+  else if (name === 'orders') renderOrders(sec);
+}
+
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+
+function renderHome(sec){
+  const today = todayStr();
+  const todayOrders = state.orders.filter(o => o.status === 'تم التوصيل' && (o.createdAt||'').slice(0,10) === today);
+  const todayProfit = todayOrders.reduce((s,o) => s + (calcOrderProfit(o).profit || 0), 0);
+
+  const monthPrefix = today.slice(0,7);
+  const monthOrders = state.orders.filter(o => (o.createdAt||'').slice(0,7) === monthPrefix);
+  let monthProfit = 0;
+  monthOrders.forEach(o => { monthProfit += calcOrderProfit(o).profit || 0; });
+
+  sec.innerHTML = `
+    <div class="page-head"><h2>الرئيسية</h2></div>
+    <div class="help-line">ربح النهارده محسوب من الأوردرات المتسلمة النهارده.</div>
+    <div class="grid3">
+      <div class="stat-card"><div class="lbl">ربح النهارده</div><div class="num">${todayProfit.toFixed(0)} ج</div></div>
+      <div class="stat-card"><div class="lbl">صافي الشهر (تقديري)</div><div class="num">${monthProfit.toFixed(0)} ج</div></div>
+      <div class="stat-card"><div class="lbl">عدد المنتجات</div><div class="num">${state.products.length}</div></div>
+      <div class="stat-card"><div class="lbl">عدد الأوردرات</div><div class="num">${state.orders.length}</div></div>
+    </div>
+    <div class="card">
+      <h3>ابدأ من هنا</h3>
+      <ul>
+        <li>ضيف منتجاتك من صفحة <a href="#" onclick="showSection('products');return false">المنتجات</a>.</li>
+        <li>سجّل أول أوردر من صفحة <a href="#" onclick="showSection('orders');return false">الأوردرات</a>.</li>
+      </ul>
+    </div>`;
+  const tp = document.getElementById('todayProfit');
+  if (tp) tp.innerHTML = `ربح النهارده: <b>${todayProfit.toFixed(0)} ج</b>`;
+}
+
+/* ===== Products ===== */
+function renderProducts(sec){
+  sec.innerHTML = `
+    <div class="page-head">
+      <h2>المنتجات</h2>
+      <button class="btn primary" onclick="openProductForm()">+ منتج جديد</button>
+    </div>
+    <div class="help-line">كل منتج له سعر بيع وتكلفة. تقدر تضيف بنود تكلفة خاصة بالمنتج.</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الاسم</th><th>الكود</th><th>سعر البيع</th><th>التكلفة</th><th>الربح المتوقع</th><th></th></tr></thead>
+        <tbody id="prodBody"></tbody>
+      </table>
+    </div>`;
+  const tbody = document.getElementById('prodBody');
+  if (!state.products.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted)">مافيش منتجات لسه</td></tr>`;
+    return;
+  }
+  state.products.forEach(p => {
+    const f = calcFees(p.fees, 1, 0);
+    const estProfit = (+p.price||0) - (+p.cost||0) - f.basic - f.held - f.returnsFund;
+    tbody.innerHTML += `
+      <tr>
+        <td>${p.name||''}</td>
+        <td>${p.code||'-'}</td>
+        <td>${(+p.price||0).toFixed(0)} ج</td>
+        <td>${(+p.cost||0).toFixed(0)} ج</td>
+        <td>${estProfit.toFixed(0)} ج</td>
+        <td>
+          <button class="btn link" onclick="editProduct('${p.id}')">تعديل</button>
+          <button class="btn link" style="color:var(--error)" onclick="delProduct('${p.id}')">حذف</button>
+        </td>
+      </tr>`;
+  });
+}
+
+function openProductForm(prod){
+  const p = prod || { name:'', code:'', price:0, cost:0, fees:defaultFees(), noStock:false };
+  const feeRows = (p.fees||defaultFees()).map((f,i) => `
+    <div class="fee-row" data-i="${i}">
+      <input placeholder="الاسم" value="${f.name||''}" style="flex:1.2">
+      <input type="number" placeholder="القيمة" value="${f.value||0}" style="width:70px">
+      <select style="width:110px">
+        <option value="per_item" ${f.method==='per_item'?'selected':''}>لكل قطعة</option>
+        <option value="per_order" ${f.method==='per_order'?'selected':''}>لكل أوردر</option>
+      </select>
+      <select style="width:110px">
+        <option value="basic" ${f.type==='basic'?'selected':''}>أساسي</option>
+        <option value="held" ${f.type==='held'?'selected':''}>احتياطي معلق</option>
+        <option value="returns_fund" ${f.type==='returns_fund'?'selected':''}>صندوق مرتجعات</option>
+        <option value="conditional" ${f.type==='conditional'?'selected':''}>مشروط</option>
+        <option value="tiered" ${f.type==='tiered'?'selected':''}>متدرج</option>
+      </select>
+      <button class="rm" onclick="this.parentElement.remove()">✕</button>
+    </div>`).join('');
+
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.innerHTML = `
+    <div class="modal-card">
+      <h2>${prod ? 'تعديل منتج' : 'منتج جديد'}</h2>
+      <form id="prodForm" class="form">
+        <div class="field"><label>الاسم</label><input id="pfName" required value="${p.name||''}"></div>
+        <div class="row">
+          <div class="field"><label>الكود (اختياري)</label><input id="pfCode" value="${p.code||''}"></div>
+          <div class="field"><label>سعر البيع</label><input id="pfPrice" type="number" min="0" value="${p.price||0}" required></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>التكلفة</label><input id="pfCost" type="number" min="0" value="${p.cost||0}" required></div>
+          <div class="field"><label>بدون مخزون؟</label>
+            <select id="pfNoStock"><option value="no" ${!p.noStock?'selected':''}>لا</option><option value="yes" ${p.noStock?'selected':''}>أيوه</option></select>
+          </div>
+        </div>
+        <h3 style="margin-top:14px">بنود التكلفة</h3>
+        <div id="feeList">${feeRows}</div>
+        <button type="button" class="btn" onclick="addFeeRow()">+ بند</button>
+        <div style="margin-top:14px;display:flex;gap:8px">
+          <button class="btn primary" type="submit">حفظ</button>
+          <button class="btn" type="button" onclick="this.closest('.modal').remove()">إلغاء</button>
+        </div>
+      </form>
+    </div>`;
+  document.body.appendChild(modal);
+
+  modal.querySelector('#prodForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const fees = [...modal.querySelectorAll('#feeList .fee-row')].map(r => {
+      const ins = r.querySelectorAll('input');
+      const sels = r.querySelectorAll('select');
+      return {
+        name: ins[0].value.trim(),
+        value: +ins[1].value || 0,
+        method: sels[0].value,
+        type: sels[1].value
+      };
+    }).filter(f => f.name);
+    const obj = {
+      id: p.id,
+      name: pfName.value.trim(),
+      code: pfCode.value.trim(),
+      price: +pfPrice.value || 0,
+      cost: +pfCost.value || 0,
+      fees,
+      noStock: pfNoStock.value === 'yes'
+    };
+    const saved = await saveRecord('product', obj);
+    if (saved) {
+      const idx = state.products.findIndex(x => x.id === saved.id);
+      if (idx >= 0) state.products[idx] = saved; else state.products.push(saved);
+      modal.remove();
+      renderProducts(document.getElementById('sec'));
+    }
+  };
+}
+
+function addFeeRow(){
+  const div = document.createElement('div');
+  div.className = 'fee-row';
+  div.innerHTML = `
+    <input placeholder="الاسم" style="flex:1.2">
+    <input type="number" placeholder="القيمة" value="0" style="width:70px">
+    <select style="width:110px"><option value="per_item">لكل قطعة</option><option value="per_order">لكل أوردر</option></select>
+    <select style="width:110px"><option value="basic">أساسي</option><option value="held">احتياطي معلق</option><option value="returns_fund">صندوق مرتجعات</option><option value="conditional">مشروط</option><option value="tiered">متدرج</option></select>
+    <button class="rm" type="button" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('feeList').appendChild(div);
+}
+
+function editProduct(id){
+  const p = state.products.find(x => x.id === id);
+  if (p) openProductForm(p);
+}
+async function delProduct(id){
+  if (!confirm('حذف المنتج؟')) return;
+  await deleteRecord('product', id);
+  state.products = state.products.filter(x => x.id !== id);
+  renderProducts(document.getElementById('sec'));
+}
+
+/* ===== Orders ===== */
+function renderOrders(sec){
+  sec.innerHTML = `
+    <div class="page-head">
+      <h2>الأوردرات</h2>
+      <button class="btn primary" onclick="openOrderForm()">+ أوردر جديد</button>
+    </div>
+    <div class="help-line">الربح محسوب حسب الحالة. الأوردر الملغي ربحه صفر، والمرتجع خسارته شحن + رسوم مرتجع.</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>الربح</th><th></th></tr></thead>
+        <tbody id="ordBody"></tbody>
+      </table>
+    </div>`;
+  const tbody = document.getElementById('ordBody');
+  if (!state.orders.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted)">مافيش أوردرات لسه</td></tr>`;
+    return;
+  }
+  state.orders.slice().reverse().forEach(o => {
+    const r = calcOrderProfit(o);
+    tbody.innerHTML += `
+      <tr>
+        <td>${o.number || o.id.slice(0,4)}</td>
+        <td>${o.customerName||'-'}</td>
+        <td>${(+o.total||0).toFixed(0)} ج</td>
+        <td><span class="badge ${r.fin==='cancelled'?'err':r.fin==='returned'?'warn':''}">${o.status}</span></td>
+        <td style="color:${r.profit>=0?'var(--success)':'var(--error)'}">${r.profit.toFixed(0)} ج</td>
+        <td>
+          <button class="btn link" onclick="editOrder('${o.id}')">تعديل</button>
+          <button class="btn link" style="color:var(--error)" onclick="delOrder('${o.id}')">حذف</button>
+        </td>
+      </tr>`;
+  });
+}
+
+function openOrderForm(ord){
+  const o = ord || { number:'', customerName:'', items:[], status:'تحت المراجعة', discount:0, shipping:0, deposit:0, shipOnCustomer:false, shippingDiff:0 };
+  const prodOpts = state.products.map(p => `<option value="${p.id}">${p.name} — ${p.price} ج</option>`).join('');
+  const itemRows = (o.items||[]).map((it,i) => `
+    <div class="fee-row item-row">
+      <select class="it-prod">${prodOpts}</select>
+      <input type="number" class="it-qty" value="${it.qty||1}" min="1" style="width:60px">
+      <input type="number" class="it-price" value="${it.price||0}" style="width:80px">
+      <button class="rm" type="button" onclick="this.parentElement.remove()">✕</button>
+    </div>`).join('') || itemRowHtml(prodOpts);
+
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:560px">
+      <h2>${ord ? 'تعديل أوردر' : 'أوردر جديد'}</h2>
+      <form id="ordForm" class="form">
+        <div class="row">
+          <div class="field"><label>رقم الأوردر</label><input id="ofNum" value="${o.number||''}"></div>
+          <div class="field"><label>اسم العميل</label><input id="ofCust" value="${o.customerName||''}"></div>
+        </div>
+        <div class="field"><label>الحالة</label>
+          <select id="ofStatus">${ORDER_STATUSES.map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select>
+        </div>
+        <h3>المنتجات</h3>
+        <div id="itemsList">${itemRows}</div>
+        <button type="button" class="btn" onclick="addItemRow()">+ منتج</button>
+        <div class="row" style="margin-top:10px">
+          <div class="field"><label>خصم</label><input id="ofDisc" type="number" value="${o.discount||0}"></div>
+          <div class="field"><label>شحن</label><input id="ofShip" type="number" value="${o.shipping||0}"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>عربون</label><input id="ofDep" type="number" value="${o.deposit||0}"></div>
+          <div class="field"><label>فرق شحن</label><input id="ofShipDiff" type="number" value="${o.shippingDiff||0}"></div>
+        </div>
+        <div class="field"><label>الشحن على العميل؟</label>
+          <select id="ofShipCust"><option value="no" ${!o.shipOnCustomer?'selected':''}>لا</option><option value="yes" ${o.shipOnCustomer?'selected':''}>أيوه</option></select>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn primary" type="submit">حفظ</button>
+          <button class="btn" type="button" onclick="this.closest('.modal').remove()">إلغاء</button>
+        </div>
+      </form>
+    </div>`;
+  document.body.appendChild(modal);
+
+  modal.querySelector('#ordForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const items = [...modal.querySelectorAll('#itemsList .item-row')].map(r => {
+      const prodId = r.querySelector('.it-prod').value;
+      const p = state.products.find(x => x.id === prodId) || {};
+      const qty = +r.querySelector('.it-qty').value || 1;
+      const price = +r.querySelector('.it-price').value || (+p.price||0);
+      return { productId: prodId, name: p.name||'', qty, price, unitCost: +p.cost||0, fees: p.fees||defaultFees() };
+    });
+    const total = items.reduce((s,it)=>s+it.price*it.qty,0) - (+ofDisc.value||0);
+    const obj = {
+      id: o.id,
+      number: ofNum.value.trim(),
+      customerName: ofCust.value.trim(),
+      status: ofStatus.value,
+      items,
+      discount: +ofDisc.value||0,
+      shipping: +ofShip.value||0,
+      deposit: +ofDep.value||0,
+      shippingDiff: +ofShipDiff.value||0,
+      shipOnCustomer: ofShipCust.value === 'yes',
+      total,
+      createdAt: o.createdAt || new Date().toISOString()
+    };
+    const saved = await saveRecord('order', obj);
+    if (saved) {
+      const idx = state.orders.findIndex(x => x.id === saved.id);
+      if (
