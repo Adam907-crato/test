@@ -1018,9 +1018,9 @@ function demoState() {
 }
 
 /* ---------- Supabase (ضع بيانات مشروعك هنا) ---------- */
-const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';        // مثال: https://abcdxyz.supabase.co
-const SUPABASE_ANON_KEY = 'YOUR_PUBLISHABLE_KEY'; // مفتاح anon / publishable فقط، وليس service_role
-const configured = !SUPABASE_URL.includes('PASTE_') && !SUPABASE_ANON_KEY.includes('PASTE_');
+const SUPABASE_URL = 'https://qdfhawvviywzpsqugaco.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_iY8IMyv9LAuH__firX6KdA__JRE79z1';
+const configured = !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_ANON_KEY.includes('YOUR_PUBLISHABLE_KEY');
 const sb = configured && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 /* كل عنصر (منتج، أوردر، إعلان، عميل، إعدادات) صف مستقل في جدول records */
