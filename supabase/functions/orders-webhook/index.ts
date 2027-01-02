@@ -4,7 +4,9 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 
 Deno.serve(async (req) => {
   try {
-    const tok = (new URL(req.url).searchParams.get("t") || "").trim().toLowerCase();
+    // التوكن: من الرابط ?t= أو من هيدر Authorization: Bearer أو x-webhook-token
+    const headerTok = (req.headers.get("x-webhook-token") || (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")).trim();
+    const tok = (new URL(req.url).searchParams.get("t") || headerTok).trim().toLowerCase();
     if (!/^[a-f0-9]{32,64}$/.test(tok)) return new Response("unauthorized", { status: 401 });
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const r0 = await sb.from("webhook_tokens").select("user_id").eq("token", tok).maybeSingle();
