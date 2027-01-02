@@ -1,4 +1,4 @@
-const C = 'mohaseb-shell-v2';
+const C = 'mohaseb-shell-v3';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.add(new Request('./', { cache: 'reload' }))).catch(() => {})); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const keys = await caches.keys();
